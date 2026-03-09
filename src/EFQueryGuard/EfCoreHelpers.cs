@@ -23,12 +23,6 @@ internal static class EfCoreHelpers
         "Single", "SingleOrDefault", "Count", "Any", "Load"
     };
 
-    private static readonly HashSet<string> AsyncMaterializingMethods = new()
-    {
-        "ToListAsync", "ToArrayAsync", "FirstAsync", "FirstOrDefaultAsync",
-        "SingleAsync", "SingleOrDefaultAsync", "CountAsync", "AnyAsync", "LoadAsync"
-    };
-
     private static readonly HashSet<string> BoundingMethods = new()
     {
         "Take", "First", "FirstAsync", "FirstOrDefault", "FirstOrDefaultAsync",
@@ -42,7 +36,6 @@ internal static class EfCoreHelpers
 
     public static bool IsMaterializingMethod(string name) => MaterializingMethods.Contains(name);
     public static bool IsSyncMaterializingMethod(string name) => SyncMaterializingMethods.Contains(name);
-    public static bool IsAsyncMaterializingMethod(string name) => AsyncMaterializingMethods.Contains(name);
     public static bool IsBoundingMethod(string name) => BoundingMethods.Contains(name);
     public static bool IsBulkMaterializingMethod(string name) => BulkMaterializingMethods.Contains(name);
 
@@ -67,20 +60,6 @@ internal static class EfCoreHelpers
             return namedType.Name == "DbSet"
                 && namedType.ContainingNamespace != null
                 && namedType.ContainingNamespace.ToDisplayString() == "Microsoft.EntityFrameworkCore";
-        }
-        return false;
-    }
-
-    public static bool IsDbContextType(ITypeSymbol type)
-    {
-        var current = type;
-        while (current != null)
-        {
-            if (current.Name == "DbContext"
-                && current.ContainingNamespace != null
-                && current.ContainingNamespace.ToDisplayString() == "Microsoft.EntityFrameworkCore")
-                return true;
-            current = current.BaseType;
         }
         return false;
     }
@@ -134,6 +113,25 @@ internal static class EfCoreHelpers
 
     /// <summary>
     /// Determines if an expression chain originates from a DbSet property.
+    /// Returns the root expression to avoid callers needing to walk the chain again.
+    /// </summary>
+    public static bool StartsFromDbSet(
+        ExpressionSyntax expression,
+        SemanticModel model,
+        out ITypeSymbol entityType,
+        out List<string> chainMethods,
+        out ExpressionSyntax root)
+    {
+        var (r, methods) = WalkMethodChain(expression);
+        root = r;
+        chainMethods = methods;
+        entityType = null;
+
+        return TryGetDbSetEntityType(root, model, out entityType);
+    }
+
+    /// <summary>
+    /// Overload without root output for callers that don't need it.
     /// </summary>
     public static bool StartsFromDbSet(
         ExpressionSyntax expression,
@@ -141,11 +139,7 @@ internal static class EfCoreHelpers
         out ITypeSymbol entityType,
         out List<string> chainMethods)
     {
-        var (root, methods) = WalkMethodChain(expression);
-        chainMethods = methods;
-        entityType = null;
-
-        return TryGetDbSetEntityType(root, model, out entityType);
+        return StartsFromDbSet(expression, model, out entityType, out chainMethods, out _);
     }
 
     /// <summary>
@@ -318,21 +312,23 @@ internal static class EfCoreHelpers
     }
 
     /// <summary>
-    /// Checks if the containing method is async.
+    /// Checks if the nearest enclosing function scope is async.
+    /// Walks ancestors to find the closest lambda, local function, or method — whichever comes first.
     /// </summary>
     public static bool IsInAsyncMethod(SyntaxNode node)
     {
-        var method = node.FirstAncestorOrSelf<MethodDeclarationSyntax>();
-        if (method != null)
-            return method.Modifiers.Any(SyntaxKind.AsyncKeyword);
-
-        var localFunc = node.FirstAncestorOrSelf<LocalFunctionStatementSyntax>();
-        if (localFunc != null)
-            return localFunc.Modifiers.Any(SyntaxKind.AsyncKeyword);
-
-        var lambda = node.FirstAncestorOrSelf<LambdaExpressionSyntax>();
-        if (lambda != null)
-            return lambda.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword);
+        foreach (var ancestor in node.Ancestors())
+        {
+            switch (ancestor)
+            {
+                case LambdaExpressionSyntax lambda:
+                    return lambda.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword);
+                case LocalFunctionStatementSyntax localFunc:
+                    return localFunc.Modifiers.Any(SyntaxKind.AsyncKeyword);
+                case MethodDeclarationSyntax method:
+                    return method.Modifiers.Any(SyntaxKind.AsyncKeyword);
+            }
+        }
 
         return false;
     }

@@ -172,4 +172,40 @@ public class Test
 
         await VerifyCS.VerifyAnalyzerAsync(test, expected);
     }
+
+    [Fact]
+    public async Task ToListInSyncLambdaInsideAsyncMethod_NoDiagnostic()
+    {
+        var test = @"
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+
+public class Product
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+}
+
+public class TestContext : DbContext
+{
+    public DbSet<Product> Products { get; set; }
+}
+
+public class Test
+{
+    public async Task Method(TestContext ctx)
+    {
+        Action loadProducts = () =>
+        {
+            var products = ctx.Products.ToList();
+        };
+        loadProducts();
+        await Task.CompletedTask;
+    }
+}
+";
+        await VerifyCS.VerifyNoDiagnosticAsync(test);
+    }
 }

@@ -34,7 +34,7 @@ public sealed class CartesianExplosionAnalyzer : DiagnosticAnalyzer
 
         // Check if the chain starts from a DbSet
         if (!EfCoreHelpers.StartsFromDbSet(invocation, context.SemanticModel,
-                out _, out var chainMethods))
+                out _, out var chainMethods, out var root))
             return;
 
         // Check if chain has AsSplitQuery
@@ -46,7 +46,6 @@ public sealed class CartesianExplosionAnalyzer : DiagnosticAnalyzer
         if (includeCount < 2)
             return;
 
-        var (root, _) = EfCoreHelpers.WalkMethodChain(invocation);
         var dbSetName = EfCoreHelpers.GetDbSetPropertyName(root);
 
         context.ReportDiagnostic(Diagnostic.Create(

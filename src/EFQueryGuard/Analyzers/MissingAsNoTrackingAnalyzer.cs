@@ -34,7 +34,7 @@ public sealed class MissingAsNoTrackingAnalyzer : DiagnosticAnalyzer
 
         // Check if the chain starts from a DbSet
         if (!EfCoreHelpers.StartsFromDbSet(invocation, context.SemanticModel,
-                out _, out var chainMethods))
+                out _, out var chainMethods, out var root))
             return;
 
         // Check if chain already has AsNoTracking
@@ -46,7 +46,6 @@ public sealed class MissingAsNoTrackingAnalyzer : DiagnosticAnalyzer
         if (EfCoreHelpers.ContainingScopeHasSaveChanges(invocation))
             return;
 
-        var (root, _) = EfCoreHelpers.WalkMethodChain(invocation);
         var dbSetName = EfCoreHelpers.GetDbSetPropertyName(root);
 
         context.ReportDiagnostic(Diagnostic.Create(

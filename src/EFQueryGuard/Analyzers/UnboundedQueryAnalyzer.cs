@@ -35,14 +35,13 @@ public sealed class UnboundedQueryAnalyzer : DiagnosticAnalyzer
 
         // Check if the chain starts from a DbSet
         if (!EfCoreHelpers.StartsFromDbSet(invocation, context.SemanticModel,
-                out _, out var chainMethods))
+                out _, out var chainMethods, out var root))
             return;
 
         // Check if chain has any bounding method
         if (chainMethods.Any(m => EfCoreHelpers.IsBoundingMethod(m)))
             return;
 
-        var (root, _) = EfCoreHelpers.WalkMethodChain(invocation);
         var dbSetName = EfCoreHelpers.GetDbSetPropertyName(root);
 
         context.ReportDiagnostic(Diagnostic.Create(

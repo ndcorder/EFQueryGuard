@@ -26,10 +26,10 @@ public sealed class ClientEvaluationAnalyzer : DiagnosticAnalyzer
         "IndexOf", "Concat", "IsNullOrEmpty", "IsNullOrWhiteSpace",
         // Math methods
         "Abs", "Ceiling", "Floor", "Round", "Pow", "Sqrt",
-        "Max", "Min", "Log", "Log10",
+        "Log", "Log10",
         // Enumerable/LINQ methods inside expressions
         "Any", "All", "Count", "Sum", "Average", "Min", "Max",
-        "Contains", "Select", "Where",
+        "Select", "Where",
         // DateTime methods
         "AddDays", "AddHours", "AddMinutes", "AddSeconds",
         // Conversion
